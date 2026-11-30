@@ -14,6 +14,7 @@
     ./hardware-configuration.nix
     ../../modules/development.nix
     ../../modules/github-bridge.nix
+    ../../modules/github-actions-proxy.nix
     ../../modules/opencode.nix
     ../../modules/opencode-previews.nix
     ../../modules/opencode-workspaces.nix

@@ -73,6 +73,7 @@
       };
 
       checks.${system} = {
+        github-actions-proxy-vm = import ./tests/nixos/github-actions-proxy.nix { inherit pkgs; };
         git-identity = import ./tests/git-identity { inherit pkgs home-manager; };
         searchfox-cli = import ./tests/searchfox-cli {
           inherit pkgs;

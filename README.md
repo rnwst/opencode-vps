@@ -1311,6 +1311,74 @@ screenshots, Firefox WebGL2 shader rendering and pixel readback, WebSockets,
 proxy authentication, CA trust, TLS rejection, exact loopback routing, and
 detached-process cleanup. Include `tests/` when transferring the flake to the VPS.
 
+## GitHub Actions Internet Proxy
+
+The point of this is to avoid sites returning 429s when actions require a live
+internet connection and GitHub IPs are used. `modules/github-actions-proxy.nix`
+provides an optional forwarding-only SSH account named `github-actions-proxy`
+and a Squid HTTP/HTTPS proxy bound to `127.0.0.1:3128`. GitHub-hosted jobs open
+an SSH local forward on port 22; target sites see the VPS's public IP. HTTPS
+uses CONNECT without TLS interception. No additional public port is opened.
+
+Configure `githubActionsProxy` in `hosts/opencode/settings.nix`. It starts
+disabled until a dedicated public key is installed. The account has no
+shell, exec/SFTP sessions, sudo, workspace groups, agent/X11 forwarding,
+remote forwarding, or Unix-socket forwarding. Its only allowed SSH
+destination is `127.0.0.1:3128`. Authorized keys are root-managed under
+`/etc/ssh/authorized_keys.d`.
+
+Squid permits only the configured, case-insensitive domain allowlist on ports
+80/443 (CONNECT only to 443), rejects private/reserved destinations, and denies
+everything else. `*.example.com` matches subdomains, not the apex; list the apex
+separately if needed. Destination logs in `/var/log/squid/access.log` contain
+hostnames/statuses, not paths or signed query strings, and rotate weekly.
+The proxy is also reachable by local host processes; it is not exposed to the
+internet directly. This is a destination-host allowlist, not inspection of
+encrypted HTTPS contents.
+
+### Generate and install the dedicated key
+
+On your trusted workstation (choose a fresh filename):
+
+```bash
+KEY="$HOME/.ssh/<github-actions-proxy-key-name>"
+ssh-keygen -t ed25519 -N '' -C 'github-actions-proxy:<key-name>' -f "$KEY"
+cat "$KEY.pub"
+```
+
+Paste the complete **public** key line into `githubActionsProxy.authorizedKeys`,
+set `githubActionsProxy.enable = true`. Also make sure to update
+`githubActionsProxy.allowedDomains` with the required domains. Check the enabled
+configuration before deploying:
+
+```bash
+nix build .#checks.x86_64-linux.github-actions-proxy-vm
+nix flake check
+```
+
+The VM check exercises real SSH and Squid with offline HTTP/HTTPS fixtures:
+allowed forwarding, rejected commands/SFTP/other destinations, hostname and
+port restrictions, private-address rejection, and sanitized logging.
+
+### Configure the GitHub repository
+
+Using GitHub CLI on that workstation:
+
+```bash
+REPO=<owner>/<repo-name>
+VPS_PROXY_HOST='<DIRECT_VPS_IP_OR_DNS_NAME>'
+gh secret set VPS_PROXY_SSH_KEY --repo "$REPO" < "$KEY"
+gh variable set VPS_PROXY_HOST --repo "$REPO" --body "$VPS_PROXY_HOST"
+
+# Fetch the public host key over your already-verified administrator SSH alias.
+HOST_KEY="$(ssh opencode-vps 'sudo cat /etc/ssh/ssh_host_ed25519_key.pub')"
+gh variable set VPS_PROXY_KNOWN_HOSTS --repo "$REPO" \
+  --body "$VPS_PROXY_HOST $HOST_KEY"
+```
+
+Actions repository variables can also be entered under **Settings → Secrets and
+variables → Actions**.
+
 ## Daily Operation
 
 Create a manual workspace from an existing GitHub repository, then attach

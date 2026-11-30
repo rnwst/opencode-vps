@@ -45,6 +45,16 @@
   workspacesRoot = "/srv/opencode/workspaces";
   workspacesTmpRoot = "/srv/opencode/workspace-tmp";
 
+  githubActionsProxy = {
+    # Add a dedicated public key below, then enable and rebuild the VPS.
+    enable = false;
+    authorizedKeys = [ ];
+    allowedDomains = [
+      "example.com"
+      "*.example.com"
+    ];
+  };
+
   githubBridge = {
     enable = true;
     dryRun = false;
